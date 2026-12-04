@@ -14,6 +14,30 @@ python main.py program.pas
 
 На Linux можно использовать `python3` вместо `python`.
 
+## Команды Makefile
+
+Из папки `pascal`:
+
+```sh
+make                              # запустить demo.pas
+make run                          # то же самое
+make run FILE=program.pas          # выполнить свой файл
+make test                         # запустить тесты
+make coverage                     # тесты и покрытие строк и ветвлений
+make clean                        # удалить кэши Python, pytest и отчёты покрытия
+```
+
+Для `make clean` нужна оболочка с командой `rm`, например Linux, WSL или Git Bash.
+В Windows с MinGW вместо `make` используется `mingw32-make`.
+Интерпретатор Python можно выбрать явно: `make run PYTHON=python3`.
+
+Демопример показывает арифметику, вещественное деление и вложенную область
+видимости. Локальная переменная `local` в результат не попадает:
+
+```json
+{"x": 27, "y": 1.0, "z": -3.5}
+```
+
 Пример содержимого `program.pas`:
 
 ```pascal
