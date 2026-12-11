@@ -1,6 +1,6 @@
 from .errors import PascalError
 from .lexer import Lexer
-from .nodes import Assignment, BinOp, Block, Number, UnaryOp, Variable
+from .nodes import Assignment, BinOp, Block, Number, UnaryOp, Variable, Print
 from .token import TokenType
 
 
@@ -37,7 +37,7 @@ class Parser:
 
     def term(self):
         result = self.factor()
-        while self.current.type_ == TokenType.OPERATOR and self.current.value in ("*", "/"):
+        while self.current.type_ == TokenType.OPERATOR and self.current.value in ("*", "/", "%"):
             token = self.check_token(TokenType.OPERATOR)
             result = BinOp(result, token, self.factor())
         return result
@@ -57,11 +57,18 @@ class Parser:
         self.check_token(TokenType.ASSIGN)
         return Assignment(variable, self.expr())
 
+    def print_statement(self):
+        self.check_token(TokenType.PRINT)
+        return Print(self.expr())
+
+
     def statement(self):
         if self.current.type_ == TokenType.BEGIN:
             return self.complex_statement()
         if self.current.type_ == TokenType.ID:
             return self.assignment()
+        if self.current.type_ == TokenType.PRINT:
+            return self.print_statement()
         if self.current.type_ not in (TokenType.SEMI, TokenType.END):
             self.error("expected statement or END")
         # Пустому оператору отдельный узел не нужен.
@@ -77,7 +84,7 @@ class Parser:
             statement = self.statement()
             if statement is not None:
                 statements.append(statement)
-        if self.current.type_ in (TokenType.ID, TokenType.BEGIN):
+        if self.current.type_ in (TokenType.ID, TokenType.BEGIN, TokenType.PRINT):
             self.error("expected ';'")
         return statements
 

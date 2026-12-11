@@ -13,6 +13,9 @@ class Interpreter(NodeVisitor):
         self.parser = Parser()
         self.scopes = []
 
+    def visit_print(self, node):
+        print(self.visit(node.expr))
+
     def visit_number(self, node):
         value = node.token.value
         if "." in value:
@@ -42,6 +45,11 @@ class Interpreter(NodeVisitor):
             return left - right
         if node.op.value == "*":
             return left * right
+        if node.op.value == "%":
+            if right ==0:
+                token = node.op
+                raise PascalError("runtime", token.line, token.column, "division by zero")
+            return left % right
         if right == 0:
             token = node.op
             raise PascalError("runtime", token.line, token.column, "division by zero")

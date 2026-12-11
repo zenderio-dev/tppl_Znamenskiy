@@ -8,6 +8,7 @@ SYMBOLS = {
     "-": TokenType.OPERATOR,
     "*": TokenType.OPERATOR,
     "/": TokenType.OPERATOR,
+    "%": TokenType.OPERATOR,
     ";": TokenType.SEMI,
     "(": TokenType.LPAREN,
     ")": TokenType.RPAREN,
@@ -59,6 +60,8 @@ class Lexer:
                 kind = TokenType.BEGIN
             elif word.upper() == "END":
                 kind = TokenType.END
+            elif word.upper() == "PRINT":
+                kind = TokenType.PRINT
             else:
                 kind = TokenType.ID
         elif char in DIGITS:

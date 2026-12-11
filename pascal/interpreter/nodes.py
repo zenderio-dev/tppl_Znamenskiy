@@ -34,3 +34,7 @@ class Assignment(Node):
 class Block(Node):
     def __init__(self, statements):
         self.statements = statements
+
+class Print(Node):
+    def __init__(self, expr):
+        self.expr = expr
