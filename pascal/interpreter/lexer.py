@@ -66,6 +66,10 @@ class Lexer:
                 kind = TokenType.ID
         elif char in DIGITS:
             self.number()
+
+            if self.peek().isalpha() or self.peek() == "_":
+                raise PascalError("lexical", line, column, "identifier cannot start with a digit")
+
             kind = TokenType.NUMBER
         elif char == ":" and self.peek(1) == "=":
             self.advance()
