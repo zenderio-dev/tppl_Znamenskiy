@@ -84,6 +84,32 @@ class DeviceTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 device.remaining(1)
 
+    def test_startup_without_ready(self):
+        """Если плата молчит при запуске, после трёх секунд можно отправлять кадры."""
+        # Подготовка
+        device = Device("port")
+        device.fd = 10
+        # Действие
+        with patch("interpreter.device.select.select", return_value=([], [], [])) as wait, \
+             patch.object(device, "read_line") as read:
+            device.wait_ready()
+        # Проверка
+        wait.assert_called_once_with([10], [], [], 3)
+        read.assert_not_called()
+
+    def test_unexpected_startup_response(self):
+        """При запуске неожиданный ответ не считается сигналом READY."""
+        # Подготовка
+        device = Device("port")
+        device.fd = 10
+        # Действие
+        with patch("interpreter.device.select.select", return_value=([10], [], [])), \
+             patch.object(device, "read_line", return_value=b"ERR"), \
+             self.assertRaises(OSError) as caught:
+            device.wait_ready()
+        # Проверка
+        self.assertIn("unexpected response", str(caught.exception))
+
     def test_port_setup_and_cleanup(self):
         """Порт настраивается на 115200 и закрывается даже при ошибке в блоке."""
         # Подготовка
@@ -96,9 +122,12 @@ class DeviceTests(unittest.TestCase):
              patch("interpreter.device.os.O_NONBLOCK", 0, create=True), \
              patch.dict(sys.modules, {"termios": termios, "tty": tty}), \
              patch("interpreter.device.os.open", return_value=10), \
+             patch("interpreter.device.select.select", return_value=([10], [], [])), \
+             patch.object(Device, "read_line", return_value=b"READY") as read, \
              patch("interpreter.device.os.close") as close:
             with self.assertRaises(RuntimeError):
                 with Device("port"):
+                    read.assert_called_once()
                     raise RuntimeError("stop")
         # Проверка
         close.assert_called_once_with(10)

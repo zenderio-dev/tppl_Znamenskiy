@@ -17,6 +17,7 @@ class Device:
         self.path = path
         self.device_leds = device_leds
         self.timeout = timeout
+        self.startup_timeout = 3
 
     def __enter__(self):
         if sys.platform != "linux":
@@ -32,6 +33,7 @@ class Device:
             settings[4] = settings[5] = termios.B115200
             settings[2] |= termios.CLOCAL | termios.CREAD
             termios.tcsetattr(self.fd, termios.TCSANOW, settings)
+            self.wait_ready()
         except (OSError, termios.error) as error:
             os.close(self.fd)
             raise OSError(f"cannot configure device: {error}") from error
@@ -67,6 +69,18 @@ class Device:
             data.extend(char)
             if len(data) > 64:
                 raise OSError("invalid device response")
+
+    def wait_ready(self):
+        deadline = time.monotonic() + self.startup_timeout
+
+        readable, _, _ = select.select(
+            [self.fd], [], [], self.startup_timeout
+        )
+
+        if readable:
+            response = self.read_line(deadline)
+            if response != b"READY":
+                raise OSError(f"unexpected response: {response!r}")
 
     def emit(self, time_ms, leds):
         data = make_frame(leds, self.device_leds).encode("ascii")
