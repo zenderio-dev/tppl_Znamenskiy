@@ -1,5 +1,6 @@
 import argparse
 import csv
+import math
 import socket
 import sqlite3
 import struct
@@ -105,9 +106,15 @@ class Sensor:
             return
         self.valid += 1
 
-        # У температуры +0 и -0 равны, но в пакете у них разные биты.
-        if self.port == 5123 and data[1] == 0:
-            data = (data[0], 0.0, data[2])
+        if self.port == 5123:
+            timestamp, temperature, pressure = data
+            if not math.isfinite(temperature):
+                return
+            # В пакете float32 значение 999.99 представлено как 999.989990234375.
+            if temperature == 999.989990234375 and pressure == -500:
+                return
+            if temperature == 0:
+                data = (timestamp, 0.0, pressure)
         key = struct.pack(self.fmt, *data)
         result = db.execute("INSERT OR IGNORE INTO seen VALUES (?)", (key,))
         if result.rowcount:
