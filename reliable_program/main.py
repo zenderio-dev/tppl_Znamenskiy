@@ -10,7 +10,7 @@ from queue import Queue
 from threading import Thread
 
 
-HOSTS = ("95.163.237.76", "84.237.21.36")
+HOST = "84.237.21.36"
 CONNECTIONS = 4
 TIMEOUT = 3.0
 
@@ -51,21 +51,23 @@ class Requester:
             if not packet:
                 raise ConnectionError("Disconnected")
 
-            data = None
-            if len(packet) == self.sensor.size and sum(packet[:-1]) % 256 == packet[-1]:
-                data = struct.unpack(self.sensor.fmt, packet[:-1])
+            if len(packet) != self.sensor.size:
+                self.q.put((self.sensor, None))
+                raise ConnectionError("Incomplete packet")
+            if sum(packet[:-1]) % 256 != packet[-1]:
+                self.q.put((self.sensor, None))
+                # После ошибки сервер часто продолжает присылать битые пакеты.
+                return
+
+            data = struct.unpack(self.sensor.fmt, packet[:-1])
             self.q.put((self.sensor, data))
 
-            if len(packet) != self.sensor.size:
-                raise ConnectionError("Incomplete packet")
-
     def __call__(self):
-        host = 0
+        address = (HOST, self.sensor.port)
+        label = f"{HOST}:{self.sensor.port}"
         retrying = False
         try:
             while time.monotonic() < self.deadline:
-                address = (HOSTS[host], self.sensor.port)
-                label = f"{HOSTS[host]}:{self.sensor.port}"
                 try:
                     with socket.create_connection(address, self.timeout()) as self.sock:
                         self.sock.sendall(b"isu_pt")
@@ -77,10 +79,9 @@ class Requester:
                 except OSError as error:
                     if time.monotonic() >= self.deadline:
                         break
-                    host = 1 - host
                     if not retrying:
                         reason = str(error) if type(error) is ConnectionError else type(error).__name__
-                        print(f"[{label}] {reason}. Trying {HOSTS[host]}", file=sys.stderr)
+                        print(f"[{label}] {reason}. Reconnecting", file=sys.stderr)
                         retrying = True
                     time.sleep(min(0.05, max(0, self.deadline - time.monotonic())))
         finally:
